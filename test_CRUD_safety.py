@@ -31,6 +31,16 @@ class TestCrudSafety(unittest.TestCase):
         # No animal has this ID, so nothing is removed
         self.assertEqual(self.shelter.delete({"animal_id": "NO_SUCH_ID"}), 0)
 
+    def test_create_assigns_sequential_numbers(self):
+        ids = ["TEST_COUNTER_A", "TEST_COUNTER_B"]
+        try:
+            self.assertTrue(self.shelter.create([{"animal_id": i} for i in ids]))
+            a, b = (self.shelter.read({"animal_id": i})[0]["rec_num"] for i in ids)
+            self.assertGreater(a, 10000)
+            self.assertEqual(b, a + 1)
+        finally:
+            self.shelter.delete({"animal_id": {"$in": ids}})
+
 
 if __name__ == "__main__":
     unittest.main()

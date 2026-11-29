@@ -1,6 +1,6 @@
 # Example Python Code to Insert a Document 
 
-from pymongo import MongoClient 
+from pymongo import MongoClient, ReturnDocument
 from bson.objectid import ObjectId 
 
 class AnimalShelter(object): 
@@ -27,53 +27,41 @@ class AnimalShelter(object):
         self.database = self.client['%s' % (DB)] 
         self.collection = self.database['%s' % (COL)] 
 
-    # Create a method to return the next available record number for use in the create method
-    def next_record_number(self):
-        # Get the highest record number (this is the unique index in my mind) by going to the end of the list
-        last_record = self.database.animals.find_one(
-            sort=[("rec_num", -1)]
+    # Reserve the next record number(s) from the counters collection.
+    # $inc runs as a single atomic operation on the server, so two inserts at the same time can never be handed the same number, 
+    # and there is no longer a sort of the whole collection on every insert.
+    def next_record_number(self, count=1):
+        counter = self.database.counters.find_one_and_update(
+            {"_id": "animals"},
+            {"$inc": {"seq": count}},
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
         )
-        # If it does not exist start at 1
-        if last_record and "rec_num" in last_record:
-            return last_record["rec_num"] + 1
-        else:
-            return 1
+        if counter is None:
+            raise RuntimeError("Could not reserve a record number from the counters collection")
+        # Return the first number in the block that was just reserved
+        return counter["seq"] - count + 1
             
-    # Complete this create method to implement the C in CRUD. 
-#     def create(self, data):
-#         if data is not None: 
-#             try:
-#                 # Get the next rec_num for inserting
-#                 data["rec_num"] = self.next_record_number()
-
-#                 result = self.database.animals.insert_one(data)  # data should be dictionary 
-#                 return True if result.inserted_id is not None else False
-#             except Exception as e:
-#                 print("Error inserting document: ", e)
-#                 return False
-#         else: 
-#             raise Exception("Nothing to save, because data parameter is empty")
+    # Create method to implement the C in CRUD.
     def create(self, data):
         if data is None:
-            raise Exception("Nothing to save, because data parameter is empty")
+            raise ValueError("Nothing to save, because data parameter is empty")
+
+        if isinstance(data, dict):
+            documents = [data]
+        elif isinstance(data, list) and len(data) > 0 and all(isinstance(d, dict) for d in data):
+            documents = data
+        else:
+            raise TypeError("Data must be a dictionary or a non-empty list of dictionaries.")
 
         try:
-            # If data is a list insert all (had to update from single only because I created duplicates on accident and deleted the table)
-            if isinstance(data, list):
-                for document in data:
-                    document["rec_num"] = self.next_record_number()
-                    self.database.animals.insert_one(document)
-                return True
+            # One counter call reserves a number for every document
+            first = self.next_record_number(len(documents))
+            for offset, document in enumerate(documents):
+                document["rec_num"] = first + offset
 
-            # If data is a single dictionary → insert one
-            elif isinstance(data, dict):
-                data["rec_num"] = self.next_record_number()
-                result = self.database.animals.insert_one(data)
-                return result.inserted_id is not None
-
-            else:
-                raise TypeError("Data must be dictionary or list of dictionaries.")
-
+            result = self.database.animals.insert_many(documents)
+            return len(result.inserted_ids) == len(documents)
         except Exception as e:
             print("Error inserting document:", e)
             return False
