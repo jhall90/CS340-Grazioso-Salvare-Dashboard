@@ -95,6 +95,17 @@ class TestCrudSafety(unittest.TestCase):
         breeds = self.shelter.breed_distribution(query, limit=100)
         self.assertEqual(sum(b["count"] for b in breeds), self.shelter.count(query))
 
+    @unittest.skipUnless(os.environ.get("AAC_READER_PASS"), "set AAC_READER_PASS to test the read-only user")
+    def test_reader_cannot_write(self):
+        reader = AnimalShelter.from_config("dashboard")
+        try:
+            # The dashboard user can read
+            self.assertEqual(len(reader.read_page({}, 0, 1)), 1)
+            # but MongoDB refuses its writes
+            self.assertFalse(reader.create(sample_animal("A999995")))
+            self.assertEqual(self.shelter.read({"animal_id": "A999995"}), [])
+        finally:
+            self.shelter.delete({"animal_id": "A999995"})
 
 if __name__ == "__main__":
     unittest.main()
