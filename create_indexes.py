@@ -7,33 +7,6 @@ Safe to run more than once. create_index does nothing if the index already exist
 import os
 from CRUD_Python_Module import AnimalShelter
 
-# The same filters the dashboard runs. These move into the rescue_profiles collection in a later step.
-RESCUE_QUERIES = {
-    "water": {
-        "animal_type": "Dog",
-        "breed": {"$in": ["Labrador Retriever Mix", "Chesa Bay Retr Mix", "Newfoundland Mix"]},
-        "sex_upon_outcome": "Intact Female",
-        "age_upon_outcome_in_weeks": {"$gte": 26, "$lte": 156},
-    },
-    "mountain": {
-        "animal_type": "Dog",
-        "breed": {"$in": ["German Shepherd", "German Shepherd Mix", "German Shepherd Dog",
-                          "Alaskan Malamute", "Old English Sheepdog", "Siberian Husky",
-                          "Siberian Husky Mix", "Rottweiler"]},
-        "sex_upon_outcome": "Intact Male",
-        "age_upon_outcome_in_weeks": {"$gte": 26, "$lte": 156},
-    },
-    "disaster": {
-        "animal_type": "Dog",
-        "breed": {"$in": ["Doberman Pinscher", "German Shepherd", "German Shepherd Mix",
-                          "German Shepherd Dog", "Golden Retriever Mix", "Bloodhound",
-                          "Rottweiler"]},
-        "sex_upon_outcome": "Intact Male",
-        "age_upon_outcome_in_weeks": {"$gte": 20, "$lte": 300},
-    },
-}
-
-
 def plan_stages(plan):
     # Walk the winning plan and collect stage names, e.g. FETCH > IXSCAN
     names = []
@@ -78,9 +51,10 @@ def main():
     animals.create_index([("animal_id", 1), ("datetime", 1)], unique=True, name="animal_outcome_unique")
 
     print("Indexes:", ", ".join(ix["name"] for ix in animals.list_indexes()))
+    rescue_queries = {p["_id"]: shelter.build_rescue_query(p["_id"]) for p in shelter.get_rescue_profiles()}
     print()
     print(f"{'Rescue':<10}{'Run':<8}{'Plan':<18}{'Docs examined':>15}{'Keys examined':>15}{'Returned':>10}{'ms':>6}")
-    for name, query in RESCUE_QUERIES.items():
+    for name, query in rescue_queries.items():
         for label, force in (("before", True), ("after", False)):
             r = measure(animals, query, force_scan=force)
             print(f"{name:<10}{label:<8}{r['plan']:<18}{r['docs']:>15}{r['keys']:>15}{r['returned']:>10}{r['ms']:>6}")

@@ -71,6 +71,15 @@ class TestCrudSafety(unittest.TestCase):
         finally:
             self.shelter.delete({"animal_id": "A999994"})
 
+    def test_rescue_query_built_from_profile(self):
+        query = self.shelter.build_rescue_query("water")
+        self.assertEqual(query["sex_upon_outcome"], "Intact Female")
+        # Same 17 results as the original hard-coded water filter
+        self.assertEqual(len(self.shelter.read(query)), 17)
+
+    def test_reset_returns_empty_query(self):
+        self.assertEqual(self.shelter.build_rescue_query("reset"), {})
+
 
 if __name__ == "__main__":
     unittest.main()

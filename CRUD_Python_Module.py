@@ -116,3 +116,19 @@ class AnimalShelter(object):
         except Exception as e:
             print("Error deleting document:", e)
             return 0
+
+    # Return every rescue profile in display order, used to build the dashboard's filter options
+    def get_rescue_profiles(self):
+        return list(self.database.rescue_profiles.find().sort("order", 1))
+
+    # Build the MongoDB query for a rescue type from its profile document, or {} (all animals) when no profile has that name, such as "reset"
+    def build_rescue_query(self, rescue_type):
+        profile = self.database.rescue_profiles.find_one({"_id": rescue_type})
+        if profile is None:
+            return {}
+        return {
+            "animal_type": profile["animal_type"],
+            "breed": {"$in": profile["breeds"]},
+            "sex_upon_outcome": profile["sex"],
+            "age_upon_outcome_in_weeks": {"$gte": profile["min_weeks"], "$lte": profile["max_weeks"]},
+        }
