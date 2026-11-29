@@ -3,6 +3,18 @@ import unittest
 from CRUD_Python_Module import AnimalShelter
 
 
+def sample_animal(animal_id):
+    # A minimal document that satisfies the $jsonSchema validator
+    return {
+        "animal_id": animal_id,
+        "animal_type": "Dog",
+        "breed": "Test Breed",
+        "sex_upon_outcome": "Intact Male",
+        "datetime": "2026-11-29 10:00:00",
+        "age_upon_outcome_in_weeks": 52.0,
+    }
+
+
 class TestCrudSafety(unittest.TestCase):
 
     @classmethod
@@ -32,14 +44,32 @@ class TestCrudSafety(unittest.TestCase):
         self.assertEqual(self.shelter.delete({"animal_id": "NO_SUCH_ID"}), 0)
 
     def test_create_assigns_sequential_numbers(self):
-        ids = ["TEST_COUNTER_A", "TEST_COUNTER_B"]
+        ids = ["A999991", "A999992"]
         try:
-            self.assertTrue(self.shelter.create([{"animal_id": i} for i in ids]))
+            self.assertTrue(self.shelter.create([sample_animal(i) for i in ids]))
             a, b = (self.shelter.read({"animal_id": i})[0]["rec_num"] for i in ids)
             self.assertGreater(a, 10000)
             self.assertEqual(b, a + 1)
         finally:
             self.shelter.delete({"animal_id": {"$in": ids}})
+
+    def test_validator_rejects_invalid_value(self):
+        bad = sample_animal("A999993")
+        bad["animal_type"] = "Dinosaur"
+        try:
+            self.assertFalse(self.shelter.create(bad))
+            self.assertEqual(self.shelter.read({"animal_id": "A999993"}), [])
+        finally:
+            self.shelter.delete({"animal_id": "A999993"})
+
+    def test_validator_rejects_missing_required_field(self):
+        bad = sample_animal("A999994")
+        del bad["breed"]
+        try:
+            self.assertFalse(self.shelter.create(bad))
+            self.assertEqual(self.shelter.read({"animal_id": "A999994"}), [])
+        finally:
+            self.shelter.delete({"animal_id": "A999994"})
 
 
 if __name__ == "__main__":
