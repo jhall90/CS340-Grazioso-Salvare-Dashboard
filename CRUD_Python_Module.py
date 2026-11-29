@@ -1,6 +1,6 @@
 # Example Python Code to Insert a Document 
 
-from pymongo import MongoClient, ReturnDocument
+from pymongo import MongoClient, ReturnDocument, ASCENDING, DESCENDING
 from bson.objectid import ObjectId 
 
 class AnimalShelter(object): 
@@ -132,3 +132,29 @@ class AnimalShelter(object):
             "sex_upon_outcome": profile["sex"],
             "age_upon_outcome_in_weeks": {"$gte": profile["min_weeks"], "$lte": profile["max_weeks"]},
         }
+
+    # Count the documents that match a query, used for the table's page count and the pie chart's remainder
+    def count(self, query):
+        return self.database.animals.count_documents(query)
+
+    # Return one sorted page of results without _id, so only page_size documents leave the database
+    def read_page(self, query, page, page_size, sort_field=None, ascending=True):
+        if page < 0 or page_size < 1:
+            raise ValueError("page must be 0 or more and page_size must be at least 1")
+        cursor = self.database.animals.find(query, {"_id": 0})
+        # rec_num is unique, so adding it as a tie-breaker keeps rows from repeating or disappearing between pages
+        if sort_field:
+            cursor = cursor.sort([(sort_field, ASCENDING if ascending else DESCENDING), ("rec_num", ASCENDING)])
+        else:
+            cursor = cursor.sort("rec_num", ASCENDING)
+        return list(cursor.skip(page * page_size).limit(page_size))
+
+    # Count animals per breed on the server with an aggregation pipeline, largest groups first
+    def breed_distribution(self, query, limit=15):
+        pipeline = [
+            {"$match": query},
+            {"$group": {"_id": "$breed", "count": {"$sum": 1}}},
+            {"$sort": {"count": -1, "_id": 1}},
+            {"$limit": limit},
+        ]
+        return list(self.database.animals.aggregate(pipeline))

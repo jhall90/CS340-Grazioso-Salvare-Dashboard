@@ -80,6 +80,21 @@ class TestCrudSafety(unittest.TestCase):
     def test_reset_returns_empty_query(self):
         self.assertEqual(self.shelter.build_rescue_query("reset"), {})
 
+    def test_read_page_returns_one_page(self):
+        query = self.shelter.build_rescue_query("water")
+        first = self.shelter.read_page(query, 0, 10)
+        second = self.shelter.read_page(query, 1, 10)
+        self.assertEqual(len(first), 10)
+        self.assertEqual(len(second), 7)
+        self.assertNotIn("_id", first[0])
+        # No animal appears on both pages
+        self.assertFalse({d["rec_num"] for d in first} & {d["rec_num"] for d in second})
+
+    def test_breed_distribution_matches_count(self):
+        query = self.shelter.build_rescue_query("water")
+        breeds = self.shelter.breed_distribution(query, limit=100)
+        self.assertEqual(sum(b["count"] for b in breeds), self.shelter.count(query))
+
 
 if __name__ == "__main__":
     unittest.main()
