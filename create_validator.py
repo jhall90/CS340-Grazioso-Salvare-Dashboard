@@ -35,7 +35,7 @@ SCHEMA = {"bsonType": "object", "required": REQUIRED, "properties": PROPERTIES}
 
 def main():
     apply_changes = "--apply" in sys.argv
-    shelter = AnimalShelter(os.environ.get("AAC_USER"), os.environ.get("AAC_PASS"))
+    shelter = AnimalShelter.from_config("admin")
     animals = shelter.collection
 
     total = animals.count_documents({})

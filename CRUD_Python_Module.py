@@ -1,31 +1,48 @@
-# Example Python Code to Insert a Document 
-
+import os
+import configparser
 from pymongo import MongoClient, ReturnDocument, ASCENDING, DESCENDING
-from bson.objectid import ObjectId 
 
-class AnimalShelter(object): 
-    """ CRUD operations for Animal collection in MongoDB """ 
 
-    def __init__(self,username,password): 
-        # Initializing the MongoClient. This helps to access the MongoDB 
-        # databases and collections. This is hard-wired to use the aac 
-        # database, the animals collection, and the aac user. 
-        # 
-        # Credentials are passed in by the caller instead of being hard-coded here.
-        # 
-        # Connection Variables 
-        USER = username 
-        PASS = password
-        HOST = 'localhost' 
-        PORT = 27017 
-        DB = 'aac' 
-        COL = 'animals' 
-        # 
-        # Initialize Connection 
-        # 
-        self.client = MongoClient('mongodb://%s:%s@%s:%d' % (USER,PASS,HOST,PORT)) 
-        self.database = self.client['%s' % (DB)] 
-        self.collection = self.database['%s' % (COL)] 
+class AnimalShelter(object):
+    """ CRUD operations for the animals collection in MongoDB """
+
+    # Settings every config section must provide
+    REQUIRED_SETTINGS = ("host", "port", "database", "username", "password_env")
+
+    def __init__(self, username, password, host="localhost", port=27017, database="aac", auth_source="admin"):
+        if not username or not password:
+            raise ValueError("A database username and password are required")
+        # Credentials are passed as separate arguments instead of being formatted into a URI, so special characters in a password cannot break the connection string
+        self.client = MongoClient(host=host, port=port, username=username, password=password, authSource=auth_source, serverSelectionTimeoutMS=5000)
+        # Fail right away with a clear error if the server is down or the login is wrong
+        self.client.admin.command("ping")
+        self.database = self.client[database]
+        self.collection = self.database["animals"]
+
+    # Connect using one section of a config file kept out of Git, where the password comes from the environment variable that section names
+    @classmethod
+    def from_config(cls, section, path="db_config.ini"):
+        parser = configparser.ConfigParser()
+        if not parser.read(path):
+            raise FileNotFoundError(f"{path} not found. Copy db_config.example.ini to {path} and fill it in.")
+        if section not in parser:
+            raise KeyError(f"Section [{section}] is missing from {path}")
+        settings = parser[section]
+
+        missing = [key for key in cls.REQUIRED_SETTINGS if not settings.get(key)]
+        if missing:
+            raise ValueError(f"[{section}] is missing: {', '.join(missing)}")
+        try:
+            port = int(settings["port"])
+        except ValueError:
+            raise ValueError(f"[{section}] port must be a whole number") from None
+        if not 1 <= port <= 65535:
+            raise ValueError(f"[{section}] port must be between 1 and 65535")
+        password = os.environ.get(settings["password_env"])
+        if not password:
+            raise ValueError(f"Environment variable {settings['password_env']} is not set")
+
+        return cls(settings["username"], password, host=settings["host"], port=port, database=settings["database"], auth_source=settings.get("auth_source", "admin"))
 
     # Reserve the next record number(s) from the counters collection.
     # $inc runs as a single atomic operation on the server, so two inserts at the same time can never be handed the same number, 

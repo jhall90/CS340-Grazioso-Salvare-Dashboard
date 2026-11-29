@@ -21,7 +21,7 @@ def as_text(value):
 
 def main():
     apply_changes = "--apply" in sys.argv
-    shelter = AnimalShelter(os.environ.get("AAC_USER"), os.environ.get("AAC_PASS"))
+    shelter = AnimalShelter.from_config("app")
     animals = shelter.collection
 
     numeric_names = list(animals.find({"name": {"$type": "number"}}, {"name": 1}))

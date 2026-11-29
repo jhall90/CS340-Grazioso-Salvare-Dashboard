@@ -19,7 +19,7 @@ class TestCrudSafety(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.shelter = AnimalShelter(os.environ.get("AAC_USER"), os.environ.get("AAC_PASS"))
+        cls.shelter = AnimalShelter.from_config("app")
 
     def test_delete_refuses_empty_query(self):
         with self.assertRaises(ValueError):

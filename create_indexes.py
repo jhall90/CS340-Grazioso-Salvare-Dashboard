@@ -37,7 +37,7 @@ def measure(animals, query, force_scan=False):
 
 
 def main():
-    shelter = AnimalShelter(os.environ.get("AAC_USER"), os.environ.get("AAC_PASS"))
+    shelter = AnimalShelter.from_config("app")
     animals = shelter.collection
 
     # Supports the three rescue filters (equality fields first, range last)

@@ -25,7 +25,7 @@ def to_whole_number(value):
 
 def main():
     apply_changes = "--apply" in sys.argv
-    shelter = AnimalShelter(os.environ.get("AAC_USER"), os.environ.get("AAC_PASS"))
+    shelter = AnimalShelter.from_config("app")
     animals = shelter.collection
     counters = shelter.database["counters"]
 
