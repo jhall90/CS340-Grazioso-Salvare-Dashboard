@@ -93,25 +93,38 @@ class AnimalShelter(object):
             raise Exception("Nothing to read, because query parameter is empty")
 
     # Update method to implement the U in CRUD.
-    def update(self, query, new_values):
-        if query is not None and new_values is not None:
-            try:
-                result = self.database.animals.update_many(query, new_values)
-                return result.modified_count
-            except Exception as e:
-                print("Error updating document:", e)
-                return 0
-        else:
-            raise Exception("query or new_values parameter is empty")
+    # An empty query matches every document, so it is refused unless the caller passes confirm_all=True on purpose.
+    def update(self, query, new_values, confirm_all=False):
+        if query is None or new_values is None:
+            raise ValueError("query and new_values are both required")
+        if not isinstance(query, dict) or not isinstance(new_values, dict):
+            raise TypeError("query and new_values must be dictionaries")
+        if len(query) == 0 and not confirm_all:
+            raise ValueError("Refusing to update every document without confirm_all=True")
+        # update_many needs operators like $set; a plain dict would be rejected or misused
+        if len(new_values) == 0 or not all(key.startswith("$") for key in new_values):
+            raise ValueError("new_values must use update operators such as $set")
+
+        try:
+            result = self.database.animals.update_many(query, new_values)
+            return result.modified_count
+        except Exception as e:
+            print("Error updating document:", e)
+            return 0
     
     # Delete method to implement the D in CRUD.
-    def delete(self, query):
-        if query is not None:
-            try:
-                result = self.database.animals.delete_many(query)
-                return result.deleted_count
-            except Exception as e:
-                print("Error deleting document:", e)
-                return 0
-        else:
-            raise Exception("query parameter is empty")
+    # Same guard as update: an empty query would delete the whole collection.
+    def delete(self, query, confirm_all=False):
+        if query is None:
+            raise ValueError("query is required")
+        if not isinstance(query, dict):
+            raise TypeError("query must be a dictionary")
+        if len(query) == 0 and not confirm_all:
+            raise ValueError("Refusing to delete every document without confirm_all=True")
+
+        try:
+            result = self.database.animals.delete_many(query)
+            return result.deleted_count
+        except Exception as e:
+            print("Error deleting document:", e)
+            return 0
