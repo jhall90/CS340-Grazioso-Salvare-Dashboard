@@ -52,6 +52,15 @@ class TestCrudSafety(unittest.TestCase):
             self.assertEqual(b, a + 1)
         finally:
             self.shelter.delete({"animal_id": {"$in": ids}})
+    
+    def test_unique_index_rejects_duplicate_outcome(self):
+        try:
+            self.assertTrue(self.shelter.create(sample_animal("A999996")))
+            # Same animal at the same datetime is the same outcome event, so the unique index refuses the second insert
+            self.assertFalse(self.shelter.create(sample_animal("A999996")))
+            self.assertEqual(len(self.shelter.read({"animal_id": "A999996"})), 1)
+        finally:
+            self.shelter.delete({"animal_id": "A999996"})
 
     def test_validator_rejects_invalid_value(self):
         bad = sample_animal("A999993")
